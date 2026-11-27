@@ -349,7 +349,6 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-Built with ❤️ for the **PayPal AI Hackathon**
 
 *GraphGuard AI — Because financial crime never sleeps.*
 
