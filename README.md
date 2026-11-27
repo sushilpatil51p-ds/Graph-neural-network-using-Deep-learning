@@ -9,11 +9,10 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![PayPal](https://img.shields.io/badge/PayPal-Sandbox_SDK-003087?logo=paypal&logoColor=white)](https://developer.paypal.com/)
 [![Gemini](https://img.shields.io/badge/Google_Gemini-2.0_Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-> 🏆 **PayPal AI Hackathon Submission** — Meaningful PayPal & AI Integration
+> 🏆 **GNN AML Research Project** — Graph Neural Networks for Financial Crime Detection
 
 </div>
 
@@ -21,9 +20,9 @@
 
 ## Overview
 
-GraphGuard AI bridges live **PayPal Developer Sandbox** transactions directly into an in-memory **Spatio-Temporal Graph Neural Network (ST-GNN)** and **Google Gemini 2.0 Flash** compliance engine.
+GraphGuard AI is an in-memory **Spatio-Temporal Graph Neural Network (ST-GNN)** dashboard that models financial transactions as directional edges within a continuous relational graph — immediately exposing multi-hop financial crimes as they happen.
 
-Instead of analyzing transactions in isolation, GraphGuard models payments as **directional edges** within a continuous relational graph — immediately exposing multi-hop financial crimes as they happen:
+Instead of analyzing transactions in isolation, GraphGuard tracks the **topology of money movement**, revealing hidden patterns that rule-based systems miss:
 
 | Crime Pattern | Detection Method |
 |---|---|
@@ -82,15 +81,15 @@ Instead of analyzing transactions in isolation, GraphGuard models payments as **
 - **ONNX Runtime** INT8 quantization targeting ARM NEON SIMD registers for zero-cost Oracle Cloud Free Tier deployment
 - Real-time anomaly scoring from `0.00` (clean) to `1.00` (critical illicit) on every node
 
-### 💳 PayPal Developer Sandbox Integration
-- Live **PayPal Smart Buttons** (Orders v2 Capture API) embedded directly in the dashboard
-- One-click **Instant Simulate** mode for rapid hackathon demos
-- 4 preset fraud scenarios: Licit Commerce, Smurfing/CTR, Synthetic Mule Ring, Mixer Exfiltration
-- Every captured payment hits `POST /api/process-transaction`, upserts nodes + edges in SQLite, and optionally creates a frozen AML ring
+### 💳 Transaction Ingestion
+- Accepts financial transaction streams as directed graph edges
+- One-click **Inject Burst Attack** for rapid demo scenarios
+- 4 built-in fraud patterns: Licit baseline, Smurfing/CTR, Synthetic Mule Ring, Mixer Exfiltration
+- Every transaction upserts nodes + edges in SQLite and optionally triggers an AML ring alert
 
 ### 🤖 Google Gemini 2.0 Flash — AI Compliance Engine
-- For every transaction, Gemini generates a full **FinTech Fraud & AML Compliance Audit Report**
-- Tailored per scenario: explains *why* the graph topology is suspicious, referencing specific GNN feature values
+- For every flagged ring or node, Gemini generates a full **FinTech Fraud & AML Compliance Audit Report**
+- Explains *why* the graph topology is suspicious, referencing specific GNN feature values
 - Deterministic fallback engine built-in — demo never fails even without an API key
 - Outputs actionable **regulatory playbook recommendations** (FinCEN 31 CFR § 1010.410, SAR Form 111 filing)
 
@@ -174,13 +173,11 @@ This starts:
 |------|--------|-------------|
 | 1 | Log in as `analyst` | Topology graph loads — green licit institutions on the right, red/amber fraud rings on the left |
 | 2 | Observe baseline | 49-step temporal scrubber, 75 TPS live stream, ARM telemetry badge |
-| 3 | Click **"Simulate Live PayPal Transaction"** | Select **Scenario 1: Licit Commerce** ($149.99) → Instant Simulate |
-| 4 | Show result | Green `CLEAR / LOW RISK` verdict, Gemini compliance summary, node appears in graph |
-| 5 | Select **Scenario 2: Smurfing / CTR** ($9,850) → Execute | Red pulsing node connects to Darknet Ransomware Sink |
-| 6 | Highlight Gemini output | "$10,000 CTR threshold avoidance · 31 CFR § 1010.410 escrow hold recommendation" |
-| 7 | Click **"Open Full PayPal Compliance Dossier"** | Show auto-generated FinCEN SAR Form 111 export |
-| 8 | Go to **Latent Manifold** tab | Show illicit cluster separation in 2D embedding space |
-| 9 | Click **Inject Burst Attack** | Watch 4 new mule nodes form a live circular ring in real time |
+| 3 | Click **Inject Burst Attack** in temporal controls | 4 new mule nodes form a live circular ring in real time |
+| 4 | Click the ring in the **Anomaly Alerts** panel | Highlights ring nodes on canvas with pulsing halos |
+| 5 | Click **Generate SAR** on the ring | Opens the auto-generated FinCEN SAR Form 111 export |
+| 6 | Go to **Latent Manifold** tab | Show illicit cluster separation in 2D embedding space |
+| 7 | Go to **Memgraph Cypher** tab | Run a sample MATCH query against the graph store |
 
 ---
 
@@ -258,7 +255,7 @@ Multi-hop peel chain where each hop peels off 3.5 BTC into a Wasabi CoinJoin pri
 | **ML Runtime** | ONNX Runtime Web (`onnxruntime-web`) |
 | **GNN Architecture** | GATv2 + GRU (simulated, ONNX-ready) |
 | **Generative AI** | Google Gemini 2.0 Flash (`@google/genai`) |
-| **Payments** | PayPal Orders v2 SDK (`@paypal/react-paypal-js`) |
+| **Payments** | ~~PayPal Orders v2 SDK~~ *(removed)* |
 | **Backend** | Node.js 24, Express 4, TypeScript + `tsx` |
 | **Database** | Node.js native `node:sqlite` (in-memory) |
 | **Auth** | JWT (`jsonwebtoken`), `bcryptjs` |
@@ -280,7 +277,6 @@ graphguard-ai/
 │   │   ├── EmbeddingScatterPlot.tsx # 2D latent manifold scatter plot
 │   │   ├── CypherConsole.tsx        # Memgraph Cypher query terminal
 │   │   ├── TemporalControls.tsx     # Time scrubber + TPS streaming controls
-│   │   ├── PayPalCheckoutModal.tsx  # PayPal sandbox checkout + GNN bridge
 │   │   ├── SarExportModal.tsx       # FinCEN SAR Form 111 auto-generator
 │   │   ├── ArchitectureModal.tsx    # System architecture deep-dive
 │   │   ├── EdgeTelemetryModal.tsx   # ARM CPU + ONNX telemetry panel
@@ -294,8 +290,7 @@ graphguard-ai/
 │   │   └── onnxInference.ts         # ONNX Runtime Web session wrapper
 │   ├── services/
 │   │   ├── api.ts                   # REST API client (fetch + auth)
-│   │   ├── gemini.ts                # Gemini SAR narrative generator
-│   │   └── geminiPayPal.ts          # Gemini PayPal compliance audit
+│   │   └── gemini.ts                # Gemini SAR narrative generator
 │   ├── types/
 │   │   └── index.ts                 # Shared TypeScript type definitions
 │   ├── App.tsx                      # Root app + dashboard orchestration
@@ -338,7 +333,7 @@ The Docker setup includes:
 - [x] Phase 3 — ONNX INT8 export & ARM NEON quantization wrapper
 - [x] Phase 4 — Memgraph real-time trigger integration (simulated)
 - [x] Phase 5 — 50–100 TPS stress testing (live dashboard)
-- [x] Phase 6 — Full dashboard, PayPal SDK, Gemini AI, SAR export
+- [x] Phase 6 — Full dashboard, Gemini AI, SAR export
 - [ ] WebSocket push streaming layer (server → client live events)
 - [ ] Python PyTorch Geometric model training on full Elliptic dataset
 - [ ] Production Memgraph Platform Docker deployment
