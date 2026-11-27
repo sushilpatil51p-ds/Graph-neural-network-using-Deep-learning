@@ -3,6 +3,8 @@ import cors from 'cors';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { DatabaseSync } from 'node:sqlite';
+import { createServer } from 'node:http';
+import { WebSocketServer, WebSocket } from 'ws';
 
 const app = express();
 const PORT = process.env.API_PORT || 3001;
@@ -265,8 +267,130 @@ app.get('/api/rings', authMiddleware, (_req, res) => {
 seedUsers();
 seedGraphData();
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 GraphGuard AI API running at http://localhost:${PORT}`);
+// ─── HTTP + WebSocket Server Setup ───────────────────────────────────────────
+const httpServer = createServer(app);
+const wss = new WebSocketServer({ server: httpServer });
+
+// Authenticated client set
+const clients = new Set<WebSocket>();
+
+function broadcastEvent(type: string, payload: object) {
+  const msg = JSON.stringify({ type, ...payload, ts: Date.now() });
+  clients.forEach(ws => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+  });
+}
+
+// ─── WebSocket Connection Handler ────────────────────────────────────────────
+wss.on('connection', (ws, req) => {
+  // Authenticate via ?token= query param
+  const url = new URL(req.url || '/', `http://localhost:${PORT}`);
+  const token = url.searchParams.get('token');
+
+  if (!token) {
+    ws.close(1008, 'No token provided');
+    return;
+  }
+
+  try {
+    jwt.verify(token, JWT_SECRET);
+  } catch {
+    ws.close(1008, 'Invalid token');
+    return;
+  }
+
+  clients.add(ws);
+  console.log(`[WS] Client connected. Total: ${clients.size}`);
+
+  // Send initial connected ack
+  ws.send(JSON.stringify({ type: 'CONNECTED', message: 'GraphGuard AI WebSocket stream active', ts: Date.now() }));
+
+  ws.on('message', (data) => {
+    try {
+      const msg = JSON.parse(data.toString());
+      if (msg.type === 'PONG') return; // keepalive response, ignore
+    } catch { /* ignore malformed */ }
+  });
+
+  ws.on('close', () => {
+    clients.delete(ws);
+    console.log(`[WS] Client disconnected. Total: ${clients.size}`);
+  });
+
+  ws.on('error', () => clients.delete(ws));
+});
+
+// ─── Live Transaction Stream Generator ───────────────────────────────────────
+const NODE_IDS = [
+  'node_syn_1','node_syn_2','node_syn_3','node_syn_4','node_syn_5','node_syn_6',
+  'node_sink_ransomware','node_smurf_1','node_smurf_2','node_smurf_3',
+  'node_peel_1','node_peel_2','node_mixer_wasabi',
+  'node_coinbase','node_kraken','node_binance','node_retail_1','node_retail_2',
+];
+
+let totalTx = 0;
+let totalAnomalies = 0;
+
+const ILLICIT_IDS = new Set(['node_syn_1','node_syn_2','node_syn_3','node_syn_4','node_syn_5','node_syn_6','node_sink_ransomware','node_smurf_1','node_smurf_2','node_smurf_3','node_peel_1','node_peel_2','node_mixer_wasabi']);
+
+setInterval(() => {
+  if (clients.size === 0) return;
+
+  const srcIdx = Math.floor(Math.random() * NODE_IDS.length);
+  let tgtIdx = Math.floor(Math.random() * NODE_IDS.length);
+  while (tgtIdx === srcIdx) tgtIdx = Math.floor(Math.random() * NODE_IDS.length);
+
+  const source = NODE_IDS[srcIdx];
+  const target = NODE_IDS[tgtIdx];
+  const isFlagged = ILLICIT_IDS.has(source) || ILLICIT_IDS.has(target);
+  const amount = isFlagged
+    ? parseFloat((5 + Math.random() * 20).toFixed(2))
+    : parseFloat((0.1 + Math.random() * 5).toFixed(2));
+
+  totalTx++;
+  if (isFlagged) totalAnomalies++;
+
+  const edge = {
+    id: `ws_edge_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    source,
+    target,
+    amount,
+    timestamp: Date.now(),
+    timeStep: 12,
+    attentionWeight: isFlagged ? 0.85 + Math.random() * 0.14 : 0.05 + Math.random() * 0.2,
+    latencyMs: parseFloat((0.5 + Math.random() * 3).toFixed(1)),
+    isFlagged,
+    txHash: `0x${Math.random().toString(16).slice(2, 10)}`,
+    anomalyContribution: isFlagged ? 0.7 + Math.random() * 0.28 : Math.random() * 0.15,
+  };
+
+  broadcastEvent('TX_STREAM', { edge, isAnomaly: isFlagged });
+}, 80); // ~12 tx/s server push
+
+// ─── Telemetry Heartbeat (every 2s) ──────────────────────────────────────────
+setInterval(() => {
+  if (clients.size === 0) return;
+  const jitter = (Math.random() - 0.5) * 4;
+  broadcastEvent('TELEMETRY', {
+    data: {
+      currentTps: parseFloat((74 + jitter).toFixed(1)),
+      avgLatencyMs: parseFloat((7.2 + Math.random() * 1.5).toFixed(1)),
+      armCpuLoadPercent: parseFloat((28 + Math.random() * 12).toFixed(1)),
+      totalProcessedTx: totalTx,
+      detectedAnomaliesCount: totalAnomalies,
+      connectedClients: clients.size,
+    }
+  });
+}, 2000);
+
+// ─── PING keepalive (every 25s) ───────────────────────────────────────────────
+setInterval(() => {
+  broadcastEvent('PING', {});
+}, 25000);
+
+httpServer.listen(PORT, () => {
+  console.log(`\n🚀 GraphGuard AI API    → http://localhost:${PORT}`);
+  console.log(`🔌 WebSocket Stream     → ws://localhost:${PORT}?token=<jwt>`);
   console.log(`   POST /api/auth/login  → Get JWT token`);
   console.log(`   GET  /api/nodes       → Graph nodes (auth required)`);
   console.log(`   GET  /api/edges       → Transaction edges (auth required)`);

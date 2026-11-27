@@ -25,6 +25,9 @@ import { SarExportModal } from './components/SarExportModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './components/LoginPage';
 import { fetchGraphData } from './services/api';
+import { useWebSocket, WsEvent } from './services/useWebSocket';
+import { LiveFeedPanel, FeedEntry } from './components/LiveFeedPanel';
+
 
 function DashboardContent() {
   const { token, isAuthenticated, isLoading: authLoading, user, logout } = useAuth();
@@ -77,6 +80,73 @@ function DashboardContent() {
 
   // Cypher prefill query
   const [cypherQuery, setCypherQuery] = useState<string | undefined>(undefined);
+
+  // WebSocket feed state
+  const [feedEvents, setFeedEvents] = useState<FeedEntry[]>([]);
+  const [wsConnectedClients, setWsConnectedClients] = useState(0);
+
+  // WebSocket event handler
+  const handleWsEvent = useCallback((event: WsEvent) => {
+
+    if (event.type === 'TX_STREAM') {
+      const { edge, isAnomaly } = event as any;
+      if (edge) {
+        setData(prev => ({
+          ...prev,
+          edges: [...prev.edges.slice(-80), edge],
+        }));
+        // Add to feed (keep last 60)
+        setFeedEvents(prev => [
+          ...prev.slice(-59),
+          {
+            id: edge.id,
+            ts: event.ts,
+            type: 'TX_STREAM',
+            label: `${edge.source.slice(5, 12)} → ${edge.target.slice(5, 12)}`,
+            sub: `${edge.amount} BTC · α=${edge.attentionWeight.toFixed(2)}`,
+            isFlagged: !!isAnomaly,
+          },
+        ]);
+      }
+    } else if (event.type === 'TELEMETRY') {
+      const d = (event as any).data;
+      if (d) {
+        setTelemetry(prev => ({
+          ...prev,
+          currentTps: d.currentTps ?? prev.currentTps,
+          avgLatencyMs: d.avgLatencyMs ?? prev.avgLatencyMs,
+          armCpuLoadPercent: d.armCpuLoadPercent ?? prev.armCpuLoadPercent,
+          totalProcessedTx: prev.totalProcessedTx + (d.totalProcessedTx || 0),
+          detectedAnomaliesCount: prev.detectedAnomaliesCount + (d.detectedAnomaliesCount || 0),
+        }));
+        setWsConnectedClients(d.connectedClients ?? 0);
+      }
+    } else if (event.type === 'RING_ALERT') {
+      const ring = (event as any).ring as AnomalousRing | undefined;
+      if (ring) {
+        setData(prev => ({ ...prev, rings: [ring, ...prev.rings] }));
+        setFeedEvents(prev => [
+          ...prev.slice(-59),
+          {
+            id: ring.id,
+            ts: event.ts,
+            type: 'RING_ALERT',
+            label: ring.title,
+            sub: `Risk ${(ring.riskScore * 100).toFixed(0)}% · ${ring.patternType}`,
+            isFlagged: true,
+          },
+        ]);
+      }
+    } else if (event.type === 'CONNECTED') {
+      setFeedEvents(prev => [
+        ...prev.slice(-59),
+        { id: `conn_${event.ts}`, ts: event.ts, type: 'CONNECTED', label: 'Stream connected', sub: 'GraphGuard WS active', isFlagged: false },
+      ]);
+    }
+  }, []);
+
+  // Start WebSocket connection when authenticated
+  const wsStatus = useWebSocket(token, handleWsEvent);
 
   // Live Telemetry
   const [telemetry, setTelemetry] = useState<InferenceTelemetry>({
@@ -285,6 +355,7 @@ function DashboardContent() {
         onOpenArchitecture={() => setShowArchitectureModal(true)}
         onOpenTelemetry={() => setShowTelemetryModal(true)}
         onOpenCypher={() => setActiveTab('cypher')}
+        wsStatus={wsStatus}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
       />
@@ -302,6 +373,11 @@ function DashboardContent() {
                 selectedRing={selectedRing}
                 onSelectNode={setSelectedNode}
                 filterMode={filterMode}
+              />
+              {/* Live WebSocket Feed Panel */}
+              <LiveFeedPanel
+                events={feedEvents}
+                wsConnectedClients={wsConnectedClients}
               />
             </div>
           )}

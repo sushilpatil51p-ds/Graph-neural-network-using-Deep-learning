@@ -2,14 +2,15 @@ import React from 'react';
 import {
   ShieldAlert,
   Cpu,
-  Server,
   Activity,
   FileText,
-  BarChart3,
   Layers,
   Database,
   Terminal,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
+
 import { InferenceTelemetry } from '../types';
 
 interface HeaderProps {
@@ -19,6 +20,7 @@ interface HeaderProps {
   onOpenArchitecture: () => void;
   onOpenTelemetry: () => void;
   onOpenCypher: () => void;
+  wsStatus: 'connecting' | 'connected' | 'disconnected' | 'error';
   activeTab: 'topology' | 'embeddings' | 'cypher';
   setActiveTab: (tab: 'topology' | 'embeddings' | 'cypher') => void;
 }
@@ -30,6 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenArchitecture,
   onOpenTelemetry,
   onOpenCypher,
+  wsStatus,
   activeTab,
   setActiveTab,
 }) => {
@@ -127,6 +130,35 @@ export const Header: React.FC<HeaderProps> = ({
             >
               Kaggle PaySim Rings
             </button>
+          </div>
+
+          {/* WS Connection Status Badge */}
+          <div
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-all ${
+              wsStatus === 'connected'
+                ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300'
+                : wsStatus === 'connecting'
+                ? 'bg-amber-950/60 border-amber-700/60 text-amber-300'
+                : 'bg-rose-950/60 border-rose-700/60 text-rose-400'
+            }`}
+            title={`WebSocket: ${wsStatus}`}
+          >
+            {wsStatus === 'connected' ? (
+              <Wifi className="w-3 h-3" />
+            ) : (
+              <WifiOff className="w-3 h-3" />
+            )}
+            <span className="relative flex h-1.5 w-1.5">
+              {wsStatus === 'connected' && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              )}
+              <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                wsStatus === 'connected' ? 'bg-emerald-500'
+                : wsStatus === 'connecting' ? 'bg-amber-400'
+                : 'bg-rose-500'
+              }`} />
+            </span>
+            <span className="capitalize">{wsStatus}</span>
           </div>
 
           {/* TPS Sustained Pill */}
