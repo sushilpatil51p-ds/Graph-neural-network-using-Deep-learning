@@ -5,6 +5,8 @@ import bcrypt from 'bcryptjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 const app = express();
 const PORT = process.env.API_PORT || 3001;
@@ -263,9 +265,82 @@ app.get('/api/rings', authMiddleware, (_req, res) => {
   res.json(rings);
 });
 
+// ─── Optional Elliptic JSON Data Loader ──────────────────────────────────────
+const loadEllipticData = (): boolean => {
+  const dataDir = join(import.meta.dirname || '.', 'data');
+  const nodesPath = join(dataDir, 'elliptic_nodes.json');
+  const edgesPath = join(dataDir, 'elliptic_edges.json');
+  const ringsPath = join(dataDir, 'elliptic_rings.json');
+
+  if (!existsSync(nodesPath) || !existsSync(edgesPath)) {
+    return false;
+  }
+
+  try {
+    const nodes = JSON.parse(readFileSync(nodesPath, 'utf-8')) as any[];
+    const edges = JSON.parse(readFileSync(edgesPath, 'utf-8')) as any[];
+
+    const insertNode = db.prepare(`INSERT OR IGNORE INTO nodes
+      (id,label,address,type,balance,anomalyScore,predictedClass,groundTruth,timeStep,
+       inDegree,outDegree,transactedVolumeBtc,feeRateSats,avgNeighborRisk,temporalVelocity,burstScore,circularityIndex,
+       embeddingX,embeddingY,posX,posY)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+    const insertEdge = db.prepare(`INSERT OR IGNORE INTO edges
+      (id,source,target,amount,timestamp,timeStep,attentionWeight,latencyMs,isFlagged,txHash,anomalyContribution)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+
+    for (const n of nodes) {
+      insertNode.run(
+        n.id, n.label, n.address || '', n.type, n.balance || 0, n.anomalyScore || 0,
+        n.predictedClass || 'unknown', n.groundTruth || 'unknown', n.timeStep || 0,
+        n.features?.inDegree || 0, n.features?.outDegree || 0,
+        n.features?.transactedVolumeBtc || 0, n.features?.feeRateSats || 0,
+        n.features?.avgNeighborRisk || 0, n.features?.temporalVelocity || 0,
+        n.features?.burstScore || 0, n.features?.circularityIndex || 0,
+        n.embedding?.[0] || 0, n.embedding?.[1] || 0, n.x || 0, n.y || 0
+      );
+    }
+
+    for (const e of edges) {
+      insertEdge.run(
+        e.id, e.source, e.target, e.amount || 0, e.timestamp || Date.now(),
+        e.timeStep || 0, e.attentionWeight || 0, e.latencyMs || 0,
+        e.isFlagged ? 1 : 0, e.txHash || '', e.anomalyContribution || 0
+      );
+    }
+
+    // Load rings if available
+    if (existsSync(ringsPath)) {
+      const rings = JSON.parse(readFileSync(ringsPath, 'utf-8')) as any[];
+      const insertRing = db.prepare(`INSERT OR IGNORE INTO rings
+        (id,title,patternType,riskScore,totalVolume,nodeIds,edgeIds,detectionTime,status,timeStep,explanation)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+      for (const r of rings) {
+        insertRing.run(
+          r.id, r.title, r.patternType, r.riskScore, r.totalVolume,
+          JSON.stringify(r.nodeIds || []), JSON.stringify(r.edgeIds || []),
+          r.detectionTime || 'Unknown', r.status || 'Investigating',
+          r.timeStep || 0, r.explanation || ''
+        );
+      }
+      console.log(`✓ Loaded ${rings.length} rings from Elliptic JSON`);
+    }
+
+    console.log(`✓ Loaded ${nodes.length} nodes, ${edges.length} edges from Elliptic JSON data`);
+    return true;
+  } catch (err) {
+    console.error('⚠ Failed to load Elliptic JSON data, falling back to synthetic seed:', err);
+    return false;
+  }
+};
+
 // ─── Init & Start ────────────────────────────────────────────────────────────
 seedUsers();
-seedGraphData();
+if (!loadEllipticData()) {
+  seedGraphData();
+  console.log('  (Using synthetic seed data — place Elliptic JSONs in data/ to use real data)');
+}
 
 // ─── HTTP + WebSocket Server Setup ───────────────────────────────────────────
 const httpServer = createServer(app);
@@ -274,12 +349,12 @@ const wss = new WebSocketServer({ server: httpServer });
 // Authenticated client set
 const clients = new Set<WebSocket>();
 
-function broadcastEvent(type: string, payload: object) {
+let broadcastEvent = function(type: string, payload: object) {
   const msg = JSON.stringify({ type, ...payload, ts: Date.now() });
   clients.forEach(ws => {
     if (ws.readyState === WebSocket.OPEN) ws.send(msg);
   });
-}
+};
 
 // ─── WebSocket Connection Handler ────────────────────────────────────────────
 wss.on('connection', (ws, req) => {
@@ -382,6 +457,85 @@ setInterval(() => {
     }
   });
 }, 2000);
+
+// ─── RING_ALERT Generator (every 15–30s when anomaly threshold crossed) ───────
+const RING_POOL = [
+  {
+    id: 'ring_syn_1',
+    title: 'Synthetic Identity Credit Churn Ring',
+    patternType: 'Synthetic Identity Ring',
+    riskScore: 0.94,
+    totalVolume: 88.4,
+    nodeCount: 6,
+    involvedNodes: ['node_syn_1','node_syn_2','node_syn_3','node_syn_4','node_syn_5','node_syn_6'],
+  },
+  {
+    id: 'ring_smurf_1',
+    title: 'Smurfing & Fan-In Structuring to Ransomware Sink',
+    patternType: 'Smurfing & Layering',
+    riskScore: 0.97,
+    totalVolume: 49.5,
+    nodeCount: 6,
+    involvedNodes: ['node_sink_ransomware','node_smurf_1','node_smurf_2','node_smurf_3','node_smurf_4','node_smurf_5'],
+  },
+  {
+    id: 'ring_peel_1',
+    title: 'Peel Chain Exfiltration via CoinJoin Mixer',
+    patternType: 'Peel Chain Exfiltration',
+    riskScore: 0.91,
+    totalVolume: 14.0,
+    nodeCount: 5,
+    involvedNodes: ['node_mixer_wasabi','node_peel_1','node_peel_2','node_peel_3','node_peel_4'],
+  },
+];
+
+// Rolling window of flagged tx timestamps (last 10 seconds)
+const flaggedTxTimestamps: number[] = [];
+const ANOMALY_WINDOW_MS = 10_000;
+const ANOMALY_THRESHOLD = 5;
+let lastRingAlertTime = 0;
+const MIN_RING_ALERT_INTERVAL_MS = 15_000;
+
+// Hook into the TX_STREAM to track flagged tx rate
+const originalBroadcast = broadcastEvent;
+broadcastEvent = function(type: string, payload: object) {
+  if (type === 'TX_STREAM' && (payload as any).isAnomaly) {
+    flaggedTxTimestamps.push(Date.now());
+  }
+  originalBroadcast(type, payload);
+};
+
+setInterval(() => {
+  if (clients.size === 0) return;
+
+  const now = Date.now();
+
+  // Prune timestamps outside the window
+  while (flaggedTxTimestamps.length > 0 && flaggedTxTimestamps[0] < now - ANOMALY_WINDOW_MS) {
+    flaggedTxTimestamps.shift();
+  }
+
+  // Only emit if threshold crossed and enough time since last alert
+  if (flaggedTxTimestamps.length >= ANOMALY_THRESHOLD && (now - lastRingAlertTime) >= MIN_RING_ALERT_INTERVAL_MS) {
+    lastRingAlertTime = now;
+    const ring = RING_POOL[Math.floor(Math.random() * RING_POOL.length)];
+    const escalatedRisk = Math.min(1.0, ring.riskScore + Math.random() * 0.05);
+
+    originalBroadcast('RING_ALERT', {
+      ring: {
+        ...ring,
+        riskScore: parseFloat(escalatedRisk.toFixed(3)),
+        detectionTime: 'Just now',
+        status: escalatedRisk > 0.95 ? 'Critical' : 'Flagged',
+      },
+      flaggedTxCount: flaggedTxTimestamps.length,
+      windowMs: ANOMALY_WINDOW_MS,
+      message: `⚠️ ${ring.title}: ${flaggedTxTimestamps.length} anomalous txs in ${ANOMALY_WINDOW_MS / 1000}s window`,
+    });
+
+    console.log(`[RING_ALERT] ${ring.id} — risk ${escalatedRisk.toFixed(3)}, ${flaggedTxTimestamps.length} flagged txs`);
+  }
+}, 5000); // Check every 5s
 
 // ─── PING keepalive (every 25s) ───────────────────────────────────────────────
 setInterval(() => {
