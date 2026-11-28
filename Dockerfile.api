@@ -1,0 +1,16 @@
+FROM node:24-alpine
+
+WORKDIR /app
+
+# Install build dependencies
+COPY package.json package-lock.json ./
+RUN npm ci --prefer-offline
+
+# Copy application source & model assets
+COPY . .
+
+# Expose backend port
+EXPOSE 3001
+
+# Start the full-stack backend (HTTP + WebSocket + SQLite)
+CMD ["npx", "tsx", "server.ts"]
