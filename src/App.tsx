@@ -213,25 +213,30 @@ function DashboardContent() {
   }, [isStreaming, tpsSpeed, currentTimeStep]);
 
   // Handle Time Step scrubber changes (ST-GNN Temporal recurrence step)
+  // Blends GAT spatial message-passing + GRU recurrence with ONNX model when loaded
   const handleTimeStepChange = (newStep: number) => {
     setCurrentTimeStep(newStep);
 
-    // Compute ST-GNN temporal updates across all nodes
-    const updatedNodes = data.nodes.map(node => {
+    // Compute ST-GNN spatial + temporal embeddings across all nodes
+    const baseUpdates = data.nodes.map(node => {
       const { aggregatedScore } = stGnnEngine.computeSpatialMessage(node.id, data.nodes, data.edges);
       const { newScore, newEmbedding } = stGnnEngine.stepTemporalRecurrence(node, aggregatedScore);
-      return {
-        ...node,
-        timeStep: newStep,
-        anomalyScore: newScore,
-        embedding: newEmbedding,
-      };
+      return { ...node, timeStep: newStep, anomalyScore: newScore, embedding: newEmbedding };
     });
 
-    setData(prev => ({
-      ...prev,
-      nodes: updatedNodes,
-    }));
+    // If ONNX model is loaded, blend its probability score with the GNN score
+    if (stGnnEngine.useOnnx) {
+      Promise.all(baseUpdates.map(async node => {
+        const onnxScore = await stGnnEngine.scoreWithOnnx(node);
+        // Blend: 60% GNN spatial + 40% ONNX classifier
+        const blended = node.anomalyScore * 0.6 + onnxScore * 0.4;
+        return { ...node, anomalyScore: Math.min(1, blended) };
+      })).then(blendedNodes => {
+        setData(prev => ({ ...prev, nodes: blendedNodes }));
+      });
+    } else {
+      setData(prev => ({ ...prev, nodes: baseUpdates }));
+    }
   };
 
   // Switch between Elliptic AML dataset and Kaggle PaySim dataset

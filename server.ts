@@ -16,7 +16,19 @@ app.use(cors());
 app.use(express.json());
 
 // ─── SQLite Setup ────────────────────────────────────────────────────────────
-const db = new DatabaseSync(':memory:');
+// Use a persistent file-backed database when possible (falls back to :memory: if /app/data is not writable)
+import { mkdirSync } from 'node:fs';
+
+let db: DatabaseSync;
+try {
+  const dataDir = join(process.cwd(), 'data');
+  mkdirSync(dataDir, { recursive: true });
+  db = new DatabaseSync(join(dataDir, 'graphguard.db'));
+  console.log('✓ Using persistent SQLite: data/graphguard.db');
+} catch {
+  db = new DatabaseSync(':memory:');
+  console.warn('⚠ Could not open file-backed SQLite — using in-memory fallback');
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
