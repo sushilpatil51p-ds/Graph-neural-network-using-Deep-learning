@@ -356,6 +356,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 completed
 
 
-![Uploading Screenshot 2026-11-04 112059.png…]()
+<img width="1526" height="768" alt="Screenshot 2026-11-04 112059" src="https://github.com/user-attachments/assets/19295543-0ad0-48b3-af03-6e4862b212f4" />
 
+![Uploading Screenshot 2026-11-04 112059.png…]()
 
